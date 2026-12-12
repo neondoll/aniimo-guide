@@ -27,6 +27,7 @@ import type {
 
 import { compareByOrder, ELEMENT_ORDER, HOME_ABILITY_ORDER } from '../src/constants/sorting.ts';
 import { StageIds } from '../src/enums/stages.ts';
+import type { RegionId } from '../src/enums/regions.ts'
 
 const outputDir = path.resolve('public/data');
 
@@ -41,9 +42,7 @@ const HomelandAbilitySchema = z.object({
 });
 const AssignmentSchema = z.object({ id: z.string(), level: z.number().int().min(1).max(4) });
 
-// Схема для AniimoRef (вложенный объект)
 const AniimoRefSchema = z.object({
-  region: z.string(),
   no: z.string(),
   name: z.string().min(1),
   stage: z.enum([StageIds.Lumin, StageIds.Gamma, StageIds.Nova, StageIds.Legendary]).optional(),
@@ -52,10 +51,9 @@ const AniimoRefSchema = z.object({
 const AniimoSourceSchema = z.object({
   aniimo: AniimoRefSchema,
   form: z.string(),
-  region: z.string().optional(), // override, если есть
+  region: z.string(),          // ← обязателен
   elements: z.array(AssignmentSchema).min(1),
   home_abilities: z.array(AssignmentSchema),
-  season: z.number().int().min(1).optional(),
   fixed_personality: z.any().optional(),
 });
 
@@ -77,7 +75,6 @@ const FacilitySchema = z.object({
   is_speed_capped: z.boolean().optional(),
 });
 
-// Схема для эволюции в НОВОМ формате
 const EvolutionSourceSchema = z.object({
   from: AniimoRefSchema,
   from_form: z.string(),
@@ -95,10 +92,18 @@ function validate() {
   z.array(EvolutionSourceSchema).parse(evolutions);
 
   const regionIds = new Set(regions.map((r) => r.id));
-  for (const a of aniimos) {
-    if (!regionIds.has(a.aniimo.region)) {
-      throw new Error(`Aniimo #${a.aniimo.no}: неизвестный регион ${a.aniimo.region}`);
+  for (const row of aniimos) {
+    if (!regionIds.has(row.region)) {
+      throw new Error(`Aniimo #${row.aniimo.no} (${row.form}): неизвестный регион ${row.region}`);
     }
+  }
+
+  // Уникальность (no, form)
+  const seen = new Set<string>();
+  for (const row of aniimos) {
+    const k = `${row.aniimo.no}:${row.form}`;
+    if (seen.has(k)) throw new Error(`Дубликат формы: ${k}`);
+    seen.add(k);
   }
 }
 
@@ -115,34 +120,27 @@ function mergeAniimos(
     }
   }
 
-  // Карта эффективных регионов всех форм.
-  // Ключ: `${primaryRegion}:${no}:${form}`, значение — фактический регион формы.
-  const formRegionMap = new Map<string, string>();
-  for (const row of rows) {
-    const effectiveRegion = row.region ?? row.aniimo.region;
-    formRegionMap.set(
-      `${row.aniimo.region}:${row.aniimo.no}:${row.form}`,
-      effectiveRegion,
-    );
-  }
+  // Множество всех существующих форм — для валидации эволюций
+  const formKeys = new Set(rows.map((row) => `${row.aniimo.no}:${row.form}`));
 
+  // Эволюции: ключ — no:from_form
   const edgesByForm = new Map<string, AniimoForm['evolves_to']>();
   for (const e of evolutions) {
-    const region = e.from.region;
-    const key = `${region}:${e.from.no}:${e.from_form}`;
-
-    // Ищем эффективный регион целевой формы
-    const targetKey = `${e.to.region}:${e.to.no}:${e.to_form}`;
-    const to_region = formRegionMap.get(targetKey) ?? e.to.region;
-
-    const list = edgesByForm.get(key) ?? [];
+    const fromKey = `${e.from.no}:${e.from_form}`;
+    const toKey = `${e.to.no}:${e.to_form}`;
+    if (!formKeys.has(fromKey)) {
+      throw new Error(`Эволюция: исходная форма ${fromKey} не найдена`);
+    }
+    if (!formKeys.has(toKey)) {
+      throw new Error(`Эволюция ${fromKey} → ${toKey}: целевая форма не найдена`);
+    }
+    const list = edgesByForm.get(fromKey) ?? [];
     list.push({
       to_no: e.to.no,
       to_form: e.to_form,
-      to_region: to_region as AniimoForm['evolves_to'][number]['to_region'],
       ...(e.requires_personality ? { requires_personality: e.requires_personality } : {}),
     });
-    edgesByForm.set(key, list);
+    edgesByForm.set(fromKey, list);
   }
 
   const byKey = new Map<string, Aniimo>();
@@ -154,7 +152,6 @@ function mergeAniimos(
       if (!family_id) throw new Error(`Aniimo ${aKey} не привязан ни к одной семье`);
       entry = {
         no: row.aniimo.no,
-        region: row.aniimo.region,
         name: row.aniimo.name,
         ...(row.aniimo.stage ? { stage: row.aniimo.stage } : {}),
         family_id,
@@ -163,37 +160,31 @@ function mergeAniimos(
       byKey.set(aKey, entry);
     }
 
-    const region = row.region ?? row.aniimo.region;
-    const formKey = `${region}:${row.aniimo.no}:${row.form}`;
+    const formKey = `${row.aniimo.no}:${row.form}`;
     const evolves_to = edgesByForm.get(formKey) ?? [];
 
     entry.forms.push({
       form: row.form,
-      ...(row.region ? { region: row.region } : {}),
+      region: row.region,
       elements: [...row.elements].sort((x, y) => compareByOrder(ELEMENT_ORDER, x.id, y.id)),
       home_abilities: [...row.home_abilities].sort((x, y) => compareByOrder(HOME_ABILITY_ORDER, x.id, y.id)),
       evolves_to,
       is_final: evolves_to.length === 0,
       ...(row.image ? { image: row.image } : {}),
-      ...(row.season !== undefined ? { season: row.season } : {}),
       ...(row.fixed_personality ? { fixed_personality: row.fixed_personality } : {}),
     });
   }
 
-  const regionOrder = new Map(regions.map((r) => [r.id, r.order]));
+  // Регион вида = регион базовой формы (или первой, если базовой нет)
+  for (const entry of byKey.values()) {
+    entry.forms.sort((x, y) =>
+      x.form === 'basic' ? -1 : y.form === 'basic' ? 1 : x.form.localeCompare(y.form),
+    );
+  }
 
-  return [...byKey.values()]
-    .map((a) => ({
-      ...a,
-      forms: [...a.forms].sort((x, y) =>
-        x.form === 'basic' ? -1 : y.form === 'basic' ? 1 : x.form.localeCompare(y.form),
-      ),
-    }))
-    .sort((a, b) => {
-      const r = (regionOrder.get(a.region) ?? 0) - (regionOrder.get(b.region) ?? 0);
-      if (r !== 0) return r;
-      return a.no.localeCompare(b.no, undefined, { numeric: true });
-    });
+  return [...byKey.values()].sort((a, b) => {
+    return a.no.localeCompare(b.no, undefined, { numeric: true });
+  });
 }
 
 /* ───────────── Stats ───────────── */
@@ -207,9 +198,9 @@ function computeStats(mergedAniimos: Aniimo[], facilitiesList: Facility[]) {
 
   const elementColorById = new Map(elements.map((e) => [e.id, e.color]));
 
-  const makeRef = (a: Aniimo, formId: FormId, level: number, colors: string[]) => ({
+  const makeRef = (a: Aniimo, formId: FormId, region: RegionId, level: number, colors: string[]) => ({
     no: a.no,
-    region: a.region,
+    region,
     name: a.name,
     form: formId,
     level,
@@ -222,7 +213,10 @@ function computeStats(mergedAniimos: Aniimo[], facilitiesList: Facility[]) {
       for (const f of a.forms) {
         const match = f.elements.find((e) => e.id === el.id);
         if (match) {
-          aniimosRef.push(makeRef(a, f.form, match.level, f.elements.map((e) => elementColorById.get(e.id)).filter((c): c is string => !!c)));
+          aniimosRef.push(makeRef(
+            a, f.form, f.region, match.level,
+            f.elements.map((e) => elementColorById.get(e.id)).filter((c): c is string => !!c),
+          ));
         }
       }
     }
@@ -232,9 +226,7 @@ function computeStats(mergedAniimos: Aniimo[], facilitiesList: Facility[]) {
       facilitiesRef.push({
         facility_id: f.id, facility_name: f.name, copies: f.copies,
         modes: f.resolved_modes.map((m) => ({
-          mode_id: m.id,
-          mode_name: m.name,
-          required_ability_level: m.required_ability_level,
+          mode_id: m.id, mode_name: m.name, required_ability_level: m.required_ability_level,
         })),
       });
     }
@@ -251,7 +243,10 @@ function computeStats(mergedAniimos: Aniimo[], facilitiesList: Facility[]) {
       for (const f of a.forms) {
         const match = f.home_abilities.find((ha) => ha.id === ab.id);
         if (match) {
-          aniimosRef.push(makeRef(a, f.form, match.level, f.elements.map((e) => elementColorById.get(e.id)).filter((c): c is string => !!c)));
+          aniimosRef.push(makeRef(
+            a, f.form, f.region, match.level,
+            f.elements.map((e) => elementColorById.get(e.id)).filter((c): c is string => !!c),
+          ));
         }
       }
     }
@@ -261,9 +256,7 @@ function computeStats(mergedAniimos: Aniimo[], facilitiesList: Facility[]) {
       facilitiesRef.push({
         facility_id: f.id, facility_name: f.name, copies: f.copies,
         modes: f.resolved_modes.map((m) => ({
-          mode_id: m.id,
-          mode_name: m.name,
-          required_ability_level: m.required_ability_level,
+          mode_id: m.id, mode_name: m.name, required_ability_level: m.required_ability_level,
         })),
       });
     }
@@ -295,9 +288,9 @@ function main() {
   const rareFormIds = new Set(forms.filter((f) => f.is_rare).map((f) => f.id));
   const recommendations = computeRecommendations(mergedAniimos, resolvedFacilities, rareFormIds);
 
+  // ← region у семьи убран; id уже = no базовой формы
   const familiesJson = families.map((fam) => ({
     id: fam.id,
-    region: fam.region,
     name: fam.name,
     member_nos: fam.members.map((m) => m.no),
   }));

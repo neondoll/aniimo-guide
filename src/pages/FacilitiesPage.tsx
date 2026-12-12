@@ -18,7 +18,7 @@ export function FacilitiesPage() {
 
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
   const abilityById = useMemo(() => new Map(abilities.map((a) => [a.id, a])), [abilities]);
-  const familyByKey = useMemo(() => new Map(families.map((f) => [`${f.region}:${f.id}`, f])), [families]);
+  const familyByKey = useMemo(() => new Map(families.map((f) => [f.id, f])), [families]);
 
   return (
     <div className="p-6 max-w-4xl mx-auto">

@@ -25,7 +25,6 @@ export function EvolutionToolPage() {
   const [personality, setPersonality] = useState<Partial<Personality>>({});
   const personalityComplete = Object.keys(personality).length === 4;
 
-  // Ключ — просто string, чтобы не плясать с cast'ами
   const formById = useMemo(() => {
     const map = new Map<string, Form>();
     for (const f of forms) map.set(f.id, f);
@@ -34,30 +33,26 @@ export function EvolutionToolPage() {
 
   const aniimosInRegion = useMemo(() => {
     if (!selectedRegion) return [];
-    return aniimos.filter((a) =>
-      a.forms.some((f) => (f.region ?? a.region) === selectedRegion),
-    );
+    return aniimos.filter((a) => a.forms.some((f) => f.region === selectedRegion));
   }, [aniimos, selectedRegion]);
 
   const selectedAniimo = aniimosInRegion.find((a) => a.no === selectedNo);
 
   const formsInRegion = useMemo(() => {
     if (!selectedAniimo) return [];
-    return selectedAniimo.forms.filter(
-      (f) => (f.region ?? selectedAniimo.region) === selectedRegion,
-    );
+    return selectedAniimo.forms.filter((f) => f.region === selectedRegion);
   }, [selectedAniimo, selectedRegion]);
 
   const branches = useMemo(() => {
-    if (!selectedNo || !selectedForm || !selectedRegion) return [];
-    const rec = recommendations[`${selectedRegion}:${selectedNo}:${selectedForm}`];
+    if (!selectedNo || !selectedForm) return [];
+    const rec = recommendations[`${selectedNo}:${selectedForm}`];   // ← без региона
     if (!rec) return [];
     return rankBranches(personality, rec.evolution_branches);
-  }, [personality, recommendations, selectedNo, selectedForm, selectedRegion]);
+  }, [personality, recommendations, selectedNo, selectedForm]);
 
-  const aniimoByRegionNo = useMemo(() => {
+  const aniimoByNo = useMemo(() => {
     const map = new Map<string, Aniimo>();
-    for (const a of aniimos) map.set(`${a.region}:${a.no}`, a);
+    for (const a of aniimos) map.set(a.no, a);
     return map;
   }, [aniimos]);
 
@@ -174,8 +169,7 @@ export function EvolutionToolPage() {
             <h2 className="font-semibold text-primary text-lg">Рекомендуемые эволюции</h2>
             <ul className="space-y-3">
               {branches.map((b) => {
-                const targetRegion = b.to_region ?? selectedRegion;
-                const target = aniimoByRegionNo.get(`${targetRegion}:${b.to_no}`);
+                const target = aniimoByNo.get(b.to_no);
                 return (
                   <li
                     key={`${b.to_no}:${b.to_form}`}
@@ -185,7 +179,7 @@ export function EvolutionToolPage() {
                   >
                     <span className="text-tertiary">{!b.available && !b.unknown ? '🔒' : '→'}</span>
                     <Link
-                      to={`/aniimos/${b.to_region ?? selectedRegion}/${b.to_no}-${b.to_form}`}
+                      to={`/aniimos/${b.to_no}/${b.to_form}`}
                       className={`hover:underline ${
                         b.recommended ? 'font-bold text-emerald-700' : 'text-secondary'
                       }`}
@@ -213,4 +207,3 @@ export function EvolutionToolPage() {
     </div>
   );
 }
-

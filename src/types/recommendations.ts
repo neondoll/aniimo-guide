@@ -35,7 +35,6 @@ export interface FacilityCoverage {
 export interface EvolutionBranch {
   to_no: string;
   to_form: FormId;
-  to_region?: RegionId;
   target_traits: FormTraitProfile;
   target_side_scores: SideScores;
   requires_personality?: PartialPersonality;
@@ -56,7 +55,6 @@ export interface FormRecommendation {
   family_id: string;
   is_final: boolean;
   is_rare: boolean;
-  season?: number;
   stage?: StageId;
   image?: string;
   fixed_personality?: PartialPersonality;

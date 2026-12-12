@@ -14,7 +14,6 @@ export default function App() {
   const { ready, error } = useBootstrapData();
 
   if (error) return <div className="p-6 text-red-600">Ошибка загрузки данных: {error}</div>;
-
   if (!ready) return <div className="p-6">Загрузка…</div>;
 
   return (
@@ -26,7 +25,8 @@ export default function App() {
           <Route path="/" element={<AniimosPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/aniimos" element={<AniimosPage />} />
-          <Route path="/aniimos/:region/:slug" element={<AniimoDetailPage />} />
+          <Route path="/aniimos/:no" element={<AniimoDetailPage />} />
+          <Route path="/aniimos/:no/:form" element={<AniimoDetailPage />} />
           <Route path="/elements" element={<ElementsPage />} />
           <Route path="/facilities" element={<FacilitiesPage />} />
           <Route path="/homeland-abilities" element={<HomelandAbilitiesPage />} />

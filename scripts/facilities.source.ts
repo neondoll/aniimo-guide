@@ -276,7 +276,7 @@ export const facilities: Facility[] = [
     estimated_aniimo_count: 0,
     requires_abilities: [HomelandAbilityIds.Hauling],
     requires_families: [],
-    modes: [{ id: "default", name: "По умолчанию", required_ability_level: 0 }],
+    modes: [{ id: "default", name: "По умолчанию", required_ability_level: 1 }],
   },
   {
     id: "cooling_unit",

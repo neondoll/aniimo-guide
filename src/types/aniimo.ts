@@ -18,24 +18,21 @@ export interface HomelandAbilityAssignment {
 export interface EvolutionEdge {
   to_no: string;
   to_form: FormId;
-  to_region?: RegionId;
   requires_personality?: PartialPersonality;
 }
 
 export interface AniimoForm {
   form: FormId;
-  region?: RegionId;
+  region: RegionId;
   elements: ElementAssignment[];
   home_abilities: HomelandAbilityAssignment[];
   fixed_personality?: PartialPersonality;
   evolves_to: EvolutionEdge[];
   is_final: boolean;
-  season?: number;
   image?: string;
 }
 
 export interface Aniimo {
-  region: RegionId;
   no: string;
   name: string;
   stage?: StageId;
