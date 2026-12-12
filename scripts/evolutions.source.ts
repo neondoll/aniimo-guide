@@ -79,6 +79,8 @@ export const evolutions: EvolutionSource[] = [
   // Эко → Эклу | Экрим
   { from: Aniimos.Eko, from_form: FormIds.Basic, to: Aniimos.Eklue, to_form: FormIds.Basic },
   { from: Aniimos.Eko, from_form: FormIds.Basic, to: Aniimos.Ekrim, to_form: FormIds.Basic },
+  { from: Aniimos.Eko, from_form: FormIds.Snowfield, to: Aniimos.Eklue, to_form: FormIds.Snowfield },
+  { from: Aniimos.Eko, from_form: FormIds.Coastal, to: Aniimos.Eklue, to_form: FormIds.Coastal },
   // Бутоносец → Шпагошип | Мироцвет
   { from: Aniimos.Budsquire, from_form: FormIds.Basic, to: Aniimos.Thornblade, to_form: FormIds.Basic },
   { from: Aniimos.Budsquire, from_form: FormIds.Basic, to: Aniimos.Melloblum, to_form: FormIds.Basic, requires_personality: { TF: 'F' } },
@@ -108,6 +110,8 @@ export const evolutions: EvolutionSource[] = [
   { from: Aniimos.Bolty, from_form: FormIds.MountainWoods, to: Aniimos.Blazen, to_form: FormIds.MountainWoods },
   // Белкулак → Хвостобой
   { from: Aniimos.Squarrel, from_form: FormIds.Basic, to: Aniimos.Squashel, to_form: FormIds.Basic },
+  { from: Aniimos.Squarrel, from_form: FormIds.Valley, to: Aniimos.Squashel, to_form: FormIds.Valley },
+  { from: Aniimos.Squarrel, from_form: FormIds.Coastal, to: Aniimos.Squashel, to_form: FormIds.Coastal },
   // Стесняша → Ныряша
   { from: Aniimos.Susuta, from_form: FormIds.Basic, to: Aniimos.Popota, to_form: FormIds.Basic },
   { from: Aniimos.Susuta, from_form: FormIds.Nighttime, to: Aniimos.Popota, to_form: FormIds.Nighttime },
@@ -160,22 +164,30 @@ export const evolutions: EvolutionSource[] = [
   { from: Aniimos.Fahloo, from_form: FormIds.Basic, to: Aniimos.Erlath, to_form: FormIds.Basic },
   // Рифиш → Коралис
   { from: Aniimos.Reefish, from_form: FormIds.Basic, to: Aniimos.Coraliz, to_form: FormIds.Basic },
+  { from: Aniimos.Reefish, from_form: FormIds.Grotto, to: Aniimos.Coraliz, to_form: FormIds.Grotto },
   { from: Aniimos.Reefish, from_form: FormIds.Rainfall, to: Aniimos.Coraliz, to_form: FormIds.Rainfall },
   // Гипносыч → Гипноу | Гипнокрыл
   { from: Aniimos.Hypnowl, from_form: FormIds.Basic, to: Aniimos.Mesmerowl, to_form: FormIds.Basic },
   { from: Aniimos.Hypnowl, from_form: FormIds.Basic, to: Aniimos.Hypnyto, to_form: FormIds.Basic },
-  // Рифиш → Коралис
+  // Росинка → Капелька
   { from: Aniimos.Dewlop, from_form: FormIds.Basic, to: Aniimos.Dewple, to_form: FormIds.Basic },
   { from: Aniimos.Dewlop, from_form: FormIds.Waterfall, to: Aniimos.Dewple, to_form: FormIds.Waterfall },
+  { from: Aniimos.Dewlop, from_form: FormIds.Snowfield, to: Aniimos.Dewple, to_form: FormIds.Snowfield },
+  { from: Aniimos.Dewlop, from_form: FormIds.Coastal, to: Aniimos.Dewple, to_form: FormIds.Coastal },
   // Монетгейст → Кошмарик
   { from: Aniimos.Coinwisp, from_form: FormIds.Basic, to: Aniimos.Pouchwisp, to_form: FormIds.Basic },
+  { from: Aniimos.Coinwisp, from_form: FormIds.Coraldune, to: Aniimos.Pouchwisp, to_form: FormIds.Coraldune },
+  { from: Aniimos.Coinwisp, from_form: FormIds.Snowfield, to: Aniimos.Pouchwisp, to_form: FormIds.Snowfield },
   // Листовечка → Милашечка
   { from: Aniimos.Bubbeep, from_form: FormIds.Basic, to: Aniimos.Glameep, to_form: FormIds.Basic },
   // Шарикус → Гачапус
   { from: Aniimos.Popapus, from_form: FormIds.Basic, to: Aniimos.Gachapus, to_form: FormIds.Basic },
+  { from: Aniimos.Popapus, from_form: FormIds.Coastal, to: Aniimos.Gachapus, to_form: FormIds.Coastal },
   // Сахарок → Сладкоежка | Сластена
   { from: Aniimos.Sugarfish, from_form: FormIds.Basic, to: Aniimos.Sugarslime, to_form: FormIds.Basic },
   { from: Aniimos.Sugarfish, from_form: FormIds.Basic, to: Aniimos.Sugartini, to_form: FormIds.Basic },
+  { from: Aniimos.Sugarfish, from_form: FormIds.Mountain, to: Aniimos.Sugarslime, to_form: FormIds.Mountain },
+  { from: Aniimos.Sugarfish, from_form: FormIds.Springwater, to: Aniimos.Sugarslime, to_form: FormIds.Springwater },
   // Кувшинчик → Лялия
   { from: Aniimos.Lilipole, from_form: FormIds.Basic, to: Aniimos.Scrubbit, to_form: FormIds.Basic },
   // Крокоступ → Крокоряга
@@ -183,11 +195,36 @@ export const evolutions: EvolutionSource[] = [
   // Пыльценосец → Шмелевяк | Пчелонарх
   { from: Aniimos.Puffby, from_form: FormIds.Basic, to: Aniimos.Buffby, to_form: FormIds.Basic },
   { from: Aniimos.Puffby, from_form: FormIds.Basic, to: Aniimos.Royalby, to_form: FormIds.Basic },
+  { from: Aniimos.Puffby, from_form: FormIds.Valley, to: Aniimos.Buffby, to_form: FormIds.Valley },
+  { from: Aniimos.Puffby, from_form: FormIds.Springwater, to: Aniimos.Buffby, to_form: FormIds.Springwater },
   // Пилорыб → Кругокусь
   { from: Aniimos.Saws, from_form: FormIds.Basic, to: Aniimos.Whirlbite, to_form: FormIds.Basic },
   // Задирак → Джебстер
   { from: Aniimos.Prawnch, from_form: FormIds.Basic, to: Aniimos.Jabster, to_form: FormIds.Basic },
+  { from: Aniimos.Prawnch, from_form: FormIds.Reefspire, to: Aniimos.Jabster, to_form: FormIds.Reefspire },
   // Волнорез → Волнопрыск
   { from: Aniimos.Jeglid, from_form: FormIds.Basic, to: Aniimos.Jeburst, to_form: FormIds.Basic },
   { from: Aniimos.Jeglid, from_form: FormIds.Tempest, to: Aniimos.Jeburst, to_form: FormIds.Tempest },
+  // Лжеангел → Лжевесера | Хладобабочка
+  { from: Aniimos.Malangel, from_form: FormIds.Basic, to: Aniimos.Malevsera, to_form: FormIds.Basic },
+  { from: Aniimos.Malangel, from_form: FormIds.Basic, to: Aniimos.Frostwingel, to_form: FormIds.Basic },
+  { from: Aniimos.Malangel, from_form: FormIds.Seacliff, to: Aniimos.Malevsera, to_form: FormIds.Seacliff },
+  // Щечик → Ваввал | Трубач
+  { from: Aniimos.Cheekie, from_form: FormIds.Basic, to: Aniimos.Wavwal, to_form: FormIds.Basic },
+  { from: Aniimos.Cheekie, from_form: FormIds.Basic, to: Aniimos.Conchkid, to_form: FormIds.Basic },
+  { from: Aniimos.Cheekie, from_form: FormIds.Tempest, to: Aniimos.Wavwal, to_form: FormIds.Tempest },
+  // Радиолитка → Радиолюск
+  { from: Aniimos.Tempecho, from_form: FormIds.Basic, to: Aniimos.Tempelody, to_form: FormIds.Basic },
+  { from: Aniimos.Tempecho, from_form: FormIds.Coraldune, to: Aniimos.Tempelody, to_form: FormIds.Coraldune },
+  // Горшочник → Джаргулья | Керамик
+  { from: Aniimos.Jarley, from_form: FormIds.Basic, to: Aniimos.Jargoyle, to_form: FormIds.Basic },
+  { from: Aniimos.Jarley, from_form: FormIds.Basic, to: Aniimos.Jartillary, to_form: FormIds.Basic },
+  { from: Aniimos.Jarley, from_form: FormIds.Snowfield, to: Aniimos.Jargoyle, to_form: FormIds.Snowfield },
+  // Паропаха → Огнепаха | Лавопаха
+  { from: Aniimos.Stroop, from_form: FormIds.Basic, to: Aniimos.Streap, to_form: FormIds.Basic },
+  { from: Aniimos.Stroop, from_form: FormIds.Basic, to: Aniimos.Stromp, to_form: FormIds.Basic },
+  // Крабдук → Крапер
+  { from: Aniimos.Tressix, from_form: FormIds.Basic, to: Aniimos.Stashix, to_form: FormIds.Basic },
+  { from: Aniimos.Tressix, from_form: FormIds.Coraldune, to: Aniimos.Stashix, to_form: FormIds.Coraldune },
+  { from: Aniimos.Tressix, from_form: FormIds.Nighttime, to: Aniimos.Stashix, to_form: FormIds.Nighttime },
 ];

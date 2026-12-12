@@ -28,12 +28,12 @@ export function AniimosPage() {
   const [regionFilter, setRegionFilter] = useState<string>('all');
   const [selectedElements, setSelectedElements] = useState<Set<ElementId>>(new Set());
   const [onlyFinal, setOnlyFinal] = useState(false);
-  const [onlySeasonal, setOnlySeasonal] = useState(false);
 
   const elementById = useMemo(() => new Map(elements.map((e) => [e.id, e])), [elements]);
   const formById = useMemo(() => new Map(forms.map((f) => [f.id, f])), [forms]);
   const abilityById = useMemo(() => new Map(abilities.map((a) => [a.id, a])), [abilities]);
-  const familyById = useMemo(() => new Map(families.map((f) => [`${f.region}:${f.id}`, f])), [families]);
+  const familyById = useMemo(() => new Map(families.map((f) => [f.id, f])), [families]);
+  const regionById = useMemo(() => new Map(regionsData.map((r) => [r.id, r])), [regionsData]);
 
   const toggleElement = (id: ElementId) => {
     setSelectedElements((prev) => {
@@ -44,81 +44,56 @@ export function AniimosPage() {
     });
   };
 
-  // Фильтрация форм перед группировкой
-  const filteredByRegion = useMemo(() => {
+  // Фильтр форм + группировка по видам (регион — фильтр формы, не группировка)
+  const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const result = new Map<string, Map<string, { aniimo: Aniimo; forms: AniimoForm[] }>>();
+    const result: Array<{ aniimo: Aniimo; forms: AniimoForm[] }> = [];
 
     for (const a of aniimos) {
-      // Регион-фильтр применяем к эффективному региону формы
+      // Быстрый отсев по имени/номеру — если не проходит, форм у вида не будет
+      if (q && !`${a.no} ${a.name}`.toLowerCase().includes(q)) continue;
+
+      const forms: AniimoForm[] = [];
       for (const f of a.forms) {
-        const effRegion = f.region ?? a.region;
-        if (regionFilter !== 'all' && effRegion !== regionFilter) continue;
+        if (regionFilter !== 'all' && f.region !== regionFilter) continue;
 
-        // Поиск по имени/номеру
-        if (q && !`${a.no} ${a.name}`.toLowerCase().includes(q)) continue;
-
-        // Фильтр по элементам (все выбранные должны присутствовать)
         if (selectedElements.size > 0) {
           const formEls = new Set(f.elements.map((e) => e.id));
           let ok = true;
-          for (const needed of selectedElements) if (!formEls.has(needed)) {
-            ok = false;
-            break;
+          for (const needed of selectedElements) {
+            if (!formEls.has(needed)) {
+              ok = false;
+              break;
+            }
           }
           if (!ok) continue;
         }
 
         if (onlyFinal && !f.is_final) continue;
-        if (onlySeasonal && f.season === undefined) continue;
 
-        let perAniimo = result.get(effRegion);
-        if (!perAniimo) {
-          perAniimo = new Map();
-          result.set(effRegion, perAniimo);
-        }
-        let group = perAniimo.get(a.no);
-        if (!group) {
-          group = { aniimo: a, forms: [] };
-          perAniimo.set(a.no, group);
-        }
-        group.forms.push(f);
+        forms.push(f);
       }
+
+      if (forms.length > 0) result.push({ aniimo: a, forms });
     }
 
-    return result;
-  }, [aniimos, query, regionFilter, selectedElements, onlyFinal, onlySeasonal]);
+    return result.sort((x, y) =>
+      x.aniimo.no.localeCompare(y.aniimo.no, undefined, { numeric: true }),
+    );
+  }, [aniimos, query, regionFilter, selectedElements, onlyFinal]);
 
-  const grouped = useMemo(() => {
-    const regionOrder = new Map<string, number>(regionsData.map((r) => [r.id, r.order]));
-    return [...filteredByRegion.entries()]
-      .sort(([a], [b]) => (regionOrder.get(a) ?? 0) - (regionOrder.get(b) ?? 0))
-      .map(([regionId, perAniimo]) => ({
-        region: regionsData.find((r) => r.id === regionId)!,
-        members: [...perAniimo.values()].sort((a, b) =>
-          a.aniimo.no.localeCompare(b.aniimo.no, undefined, { numeric: true }),
-        ),
-      }))
-      .filter((g) => g.region && g.members.length > 0);
-  }, [filteredByRegion, regionsData]);
-
-  const totalVisible = grouped.reduce(
-    (sum, g) => sum + g.members.reduce((s, m) => s + m.forms.length, 0),
-    0,
-  );
+  const totalVisible = filtered.reduce((s, g) => s + g.forms.length, 0);
 
   const hasFilters =
     query !== '' ||
     regionFilter !== 'all' ||
     selectedElements.size > 0 ||
-    onlyFinal ||
-    onlySeasonal;
+    onlyFinal;
 
   return (
     <div className="p-6 space-y-6 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold text-primary">Анимо</h1>
 
-      {/* Панель фильтров */}
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap gap-3 items-center">
           <input
@@ -145,11 +120,6 @@ export function AniimosPage() {
             только финальные
           </label>
 
-          <label className="flex items-center gap-1.5 text-sm text-secondary">
-            <input type="checkbox" checked={onlySeasonal} onChange={(e) => setOnlySeasonal(e.target.checked)} />
-            только сезонные
-          </label>
-
           {hasFilters && (
             <button
               type="button"
@@ -158,7 +128,6 @@ export function AniimosPage() {
                 setRegionFilter('all');
                 setSelectedElements(new Set());
                 setOnlyFinal(false);
-                setOnlySeasonal(false);
               }}
               className="text-xs text-tertiary hover:text-primary"
             >
@@ -167,7 +136,6 @@ export function AniimosPage() {
           )}
         </div>
 
-        {/* Фильтр по элементам */}
         <div className="flex flex-wrap gap-1.5 items-center">
           <span className="text-xs text-tertiary">Элементы:</span>
           {elements.map((el) => {
@@ -198,98 +166,87 @@ export function AniimosPage() {
         </div>
       </Card>
 
-      {grouped.length === 0 && (
+      {filtered.length === 0 && (
         <p className="text-center text-tertiary py-10">Ничего не найдено. Попробуйте убрать фильтры.</p>
       )}
 
-      {grouped.map(({ region, members }) => (
-        <section key={region.id}>
-          <div className="flex items-center gap-3 mb-4">
-            <h2 className="text-xl font-semibold text-primary">{region.name}</h2>
-            <Badge color="gray" size="sm">{members.length} вид(ов)</Badge>
-          </div>
+      <div className="space-y-4">
+        {filtered.map(({ aniimo, forms }) => {
+          const family = familyById.get(aniimo.family_id);
 
-          <div className="space-y-4">
-            {members.map(({ aniimo, forms }) => {
-              const family = familyById.get(aniimo.family_id);
-              const isCrossRegion = region.id !== aniimo.region;
+          return (
+            <Card key={aniimo.no} className="p-4">
+              <header className="flex items-baseline gap-2 flex-wrap mb-3">
+                <h3 className="text-lg font-bold text-primary">#{aniimo.no} {aniimo.name}</h3>
+                {family && (
+                  <span className="text-xs text-tertiary">Семья «{family.name}»</span>
+                )}
+              </header>
 
-              return (
-                <Card key={aniimo.no} className="p-4">
-                  <header className="flex items-baseline gap-2 flex-wrap mb-3">
-                    <h3 className="text-lg font-bold text-primary">#{aniimo.no} {aniimo.name}</h3>
-                    {family && (
-                      <span className="text-xs text-tertiary">
-                        {isCrossRegion ? `Из семьи «${family.name}»` : `Семья «${family.name}»`}
-                      </span>
-                    )}
-                  </header>
+              <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                {forms.map((f) => {
+                  const formInfo = formById.get(f.form);
+                  const region = regionById.get(f.region);
+                  const colors = f.elements
+                    .map((el) => elementById.get(el.id)?.color)
+                    .filter((c): c is string => !!c);
+                  const link = `/aniimos/${aniimo.no}/${f.form}`;
 
-                  <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-                    {forms.map((f) => {
-                      const formInfo = formById.get(f.form);
-                      const colors = f.elements
-                        .map((el) => elementById.get(el.id)?.color)
-                        .filter((c): c is string => !!c);
-                      const link = `/aniimos/${f.region ?? aniimo.region}/${aniimo.no}-${f.form}`;
-
-                      return (
-                        <Link
-                          key={f.form}
-                          to={link}
-                          className="block rounded-lg border border-secondary p-3 hover:bg-secondary/20 transition-colors"
-                        >
-                          <div className="flex items-start gap-3">
-                            <AniimoAvatar name={aniimo.name} colors={colors} size="md" />
-                            <div className="flex-1 space-y-2 min-w-0">
-                              <div className="text-sm font-semibold text-primary">
-                                {formInfo?.name ?? f.form}
-                              </div>
-
-                              <div className="flex flex-wrap gap-1">
-                                {f.is_final && <Badge color="success" size="sm">Финал</Badge>}
-                                {formInfo?.is_rare && <Badge color="purple" size="sm">Редкий</Badge>}
-                                {f.season !== undefined && <Badge color="warning" size="sm">Сезон {f.season}</Badge>}
-                                {aniimo.stage && <Badge color="gray" size="sm">{STAGE_LABELS[aniimo.stage]}</Badge>}
-                              </div>
-
-                              {f.elements.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                  {f.elements.map((el) => (
-                                    <ElementBadge
-                                      key={el.id}
-                                      name={elementById.get(el.id)?.name ?? el.id}
-                                      color={elementById.get(el.id)?.color}
-                                      level={el.level}
-                                    />
-                                  ))}
-                                </div>
-                              )}
-
-                              {f.home_abilities.length > 0 && (
-                                <div className="flex flex-wrap gap-1">
-                                  {f.home_abilities.map((ha) => (
-                                    <ElementBadge
-                                      key={ha.id}
-                                      name={abilityById.get(ha.id)?.name ?? ha.id}
-                                      color={abilityById.get(ha.id)?.color}
-                                      level={ha.level}
-                                    />
-                                  ))}
-                                </div>
-                              )}
-                            </div>
+                  return (
+                    <Link
+                      key={f.form}
+                      to={link}
+                      className="block rounded-lg border border-secondary p-3 hover:bg-secondary/20 transition-colors"
+                    >
+                      <div className="flex items-start gap-3">
+                        <AniimoAvatar name={aniimo.name} colors={colors} size="md" />
+                        <div className="flex-1 space-y-2 min-w-0">
+                          <div className="text-sm font-semibold text-primary">
+                            {formInfo?.name ?? f.form}
                           </div>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+
+                          <div className="flex flex-wrap gap-1">
+                            {region && <Badge color="warning" size="sm">{region.name}</Badge>}
+                            {aniimo.stage && <Badge color="gray" size="sm">{STAGE_LABELS[aniimo.stage]}</Badge>}
+                            {formInfo?.is_rare && <Badge color="purple" size="sm">Редкий</Badge>}
+                            {f.is_final && <Badge color="success" size="sm">Финал</Badge>}
+                          </div>
+
+                          {f.elements.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {f.elements.map((el) => (
+                                <ElementBadge
+                                  key={el.id}
+                                  name={elementById.get(el.id)?.name ?? el.id}
+                                  color={elementById.get(el.id)?.color}
+                                  level={el.level}
+                                />
+                              ))}
+                            </div>
+                          )}
+
+                          {f.home_abilities.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {f.home_abilities.map((ha) => (
+                                <ElementBadge
+                                  key={ha.id}
+                                  name={abilityById.get(ha.id)?.name ?? ha.id}
+                                  color={abilityById.get(ha.id)?.color}
+                                  level={ha.level}
+                                />
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -17,24 +17,16 @@ import { useFamiliesStore } from '@/store/families.store';
 import { useFormsStore } from '@/store/forms.store';
 import { useHomelandAbilitiesStore } from '@/store/homeland-abilities.store';
 import { useRecommendationsStore } from '@/store/recommendations.store';
+import { useRegionsStore } from '@/store/regions.store';
 import type { Aniimo } from '@/types/aniimo';
 import type { Form } from '@/types/form';
 import type { Personality } from '@/types/personality';
 import type { ElementId } from '@/enums/elements.ts'
 import type { HomelandAbilityId } from '@/enums/homeland-abilities.ts'
 
-function parseSlug(slug?: string) {
-  if (!slug) return { no: '' };
-
-  const idx = slug.lastIndexOf('-');
-
-  return idx === -1 ? { no: slug } : { no: slug.slice(0, idx), form: slug.slice(idx + 1) as FormId };
-}
-
 /* ───────────── Путь эволюции ───────────── */
 
 interface EvolutionStep {
-  region: string;
   no: string;
   form: string;
   name: string;
@@ -46,62 +38,46 @@ interface EvolutionPath {
   descendants: EvolutionStep[];
 }
 
-/**
- * Строит обратный индекс: (region:no:form целевой) → (region:no:form источника).
- * В модели эволюции не сливаются, поэтому у каждой формы максимум один родитель.
- */
+/** Обратный индекс: `no:form` целевой → `no:form` источника. */
 function buildReverseEdges(aniimos: Aniimo[]): Map<string, string> {
   const reverse = new Map<string, string>();
-
   for (const a of aniimos) {
     for (const f of a.forms) {
-      const fromRegion = f.region ?? a.region;
-      const fromKey = `${fromRegion}:${a.no}:${f.form}`;
-
+      const fromKey = `${a.no}:${f.form}`;
       for (const edge of f.evolves_to) {
-        const toRegion = edge.to_region ?? a.region;
-        const toKey = `${toRegion}:${edge.to_no}:${edge.to_form}`;
-
+        const toKey = `${edge.to_no}:${edge.to_form}`;
         if (!reverse.has(toKey)) reverse.set(toKey, fromKey);
       }
     }
   }
-
   return reverse;
 }
 
 function stepFromKey(
   key: string,
-  aniimoByRegionNo: Map<string, Aniimo>,
+  aniimoByNo: Map<string, Aniimo>,
   formById: Map<string, Form>,
 ): EvolutionStep | null {
-  const [region, no, form] = key.split(':');
-  const aniimo = aniimoByRegionNo.get(`${region}:${no}`);
-
+  const [no, form] = key.split(':');
+  const aniimo = aniimoByNo.get(no);
   if (!aniimo) return null;
-
-  return { region, no, form, name: aniimo.name, form_name: formById.get(form)?.name ?? form };
+  return { no, form, name: aniimo.name, form_name: formById.get(form)?.name ?? form };
 }
 
 function buildEvolutionPath(
   currentKey: string,
   reverse: Map<string, string>,
-  aniimoByRegionNo: Map<string, Aniimo>,
+  aniimoByNo: Map<string, Aniimo>,
   formById: Map<string, Form>,
 ): EvolutionPath {
   const ancestors: EvolutionStep[] = [];
-
   let cursor: string | undefined = reverse.get(currentKey);
-
   const visited = new Set<string>([currentKey]);
 
   while (cursor && !visited.has(cursor)) {
     visited.add(cursor);
-
-    const step = stepFromKey(cursor, aniimoByRegionNo, formById);
-
-    if (step) ancestors.unshift(step); // вставляем в начало — от базовой к текущей
-
+    const step = stepFromKey(cursor, aniimoByNo, formById);
+    if (step) ancestors.unshift(step);
     cursor = reverse.get(cursor);
   }
 
@@ -111,7 +87,7 @@ function buildEvolutionPath(
 /* ───────────── Страница ───────────── */
 
 export function AniimoDetailPage() {
-  const { region, slug } = useParams<{ region: string; slug: string }>();
+  const { no = '', form: formFromUrl } = useParams<{ no: string; form?: string }>();
   const navigate = useNavigate();
 
   const aniimos = useAniimosStore((s) => s.data);
@@ -119,6 +95,7 @@ export function AniimoDetailPage() {
   const forms = useFormsStore((s) => s.data);
   const abilities = useHomelandAbilitiesStore((s) => s.data);
   const families = useFamiliesStore((s) => s.data);
+  const regions = useRegionsStore((s) => s.data);
   const recommendations = useRecommendationsStore((s) => s.data.forms);
 
   const [personality, setPersonality] = useState<Partial<Personality>>({});
@@ -130,40 +107,36 @@ export function AniimoDetailPage() {
     return map;
   }, [forms]);
   const abilityById = useMemo(() => new Map(abilities.map((a) => [a.id, a])), [abilities]);
-  const familyById = useMemo(() => new Map(families.map((f) => [`${f.region}:${f.id}`, f])), [families]);
+  const familyById = useMemo(() => new Map(families.map((f) => [f.id, f])), [families]);
+  const regionById = useMemo(() => new Map(regions.map((r) => [r.id, r])), [regions]);
 
-  // Правильная карта: ключ `region:no`
-  const aniimoByRegionNo = useMemo(() => {
+  const aniimoByNo = useMemo(() => {
     const map = new Map<string, Aniimo>();
-    for (const a of aniimos) map.set(`${a.region}:${a.no}`, a);
+    for (const a of aniimos) map.set(a.no, a);
     return map;
   }, [aniimos]);
 
   const reverseEdges = useMemo(() => buildReverseEdges(aniimos), [aniimos]);
 
-  const { no, form: formFromUrl } = useMemo(() => parseSlug(slug), [slug]);
-  const aniimo = aniimoByRegionNo.get(`${region}:${no}`);
+  const aniimo = aniimoByNo.get(no);
 
-  const availableForms = useMemo(() => {
-    if (!aniimo) return [];
-    return aniimo.forms.filter((f) => (f.region ?? aniimo.region) === region);
-  }, [aniimo, region]);
+  const availableForms = useMemo(() => aniimo?.forms ?? [], [aniimo]);
 
   const activeFormId = useMemo(() => {
     if (availableForms.length === 0) return '';
     const ids = new Set(availableForms.map((f) => f.form));
-    if (formFromUrl && ids.has(formFromUrl)) return formFromUrl;
+    if (formFromUrl && ids.has(formFromUrl as FormId)) return formFromUrl;
     return availableForms.find((f) => f.form === 'basic')?.form ?? availableForms[0].form;
   }, [availableForms, formFromUrl]);
 
   const handleTabChange = (id: string) => {
-    if (aniimo) navigate(`/aniimos/${region}/${aniimo.no}-${id}`, { replace: true });
+    if (aniimo) navigate(`/aniimos/${aniimo.no}/${id}`, { replace: true });
   };
 
   if (!aniimo) {
     return (
       <div className="p-6 text-center">
-        <p className="text-lg text-secondary">Анимо #{no} в регионе {region} не найден.</p>
+        <p className="text-lg text-secondary">Анимо #{no} не найден.</p>
         <Link to="/aniimos" className="text-brand-600 hover:underline">← к списку</Link>
       </div>
     );
@@ -175,21 +148,20 @@ export function AniimoDetailPage() {
   );
 
   const tabs: TabItem[] = sortedForms.map((form) => {
-    const rec = recommendations[`${region}:${aniimo.no}:${form.form}`];
+    const currentKey = `${aniimo.no}:${form.form}`;
+    const rec = recommendations[currentKey];
     const branches = rec ? rankBranches(personality, rec.evolution_branches) : [];
     const formName = formById.get(form.form)?.name ?? form.form;
+    const formRegion = regionById.get(form.region);
     const colors = form.elements
       .map((el) => elementById.get(el.id)?.color)
       .filter((c): c is string => !!c);
 
-    // Путь эволюции
-    const currentKey = `${region}:${aniimo.no}:${form.form}`;
-    const path = buildEvolutionPath(currentKey, reverseEdges, aniimoByRegionNo, formById);
+    const path = buildEvolutionPath(currentKey, reverseEdges, aniimoByNo, formById);
 
     return {
       id: form.form,
       label: formName,
-      badge: form.is_final ? 'финал' : undefined,
       content: (
         <Card className="relative overflow-hidden p-5 space-y-5">
           <div className="absolute -right-4 -top-6 text-8xl font-black text-secondary/5 pointer-events-none select-none uppercase">
@@ -200,27 +172,26 @@ export function AniimoDetailPage() {
             <AniimoAvatar name={aniimo.name} colors={colors} size="lg" />
             <div className="flex flex-wrap items-baseline gap-2">
               <h2 className="text-2xl font-bold text-primary">{formName}</h2>
-              {form.is_final && <Badge color="success">Финал</Badge>}
-              {formById.get(form.form)?.is_rare && <Badge color="purple">Редкий</Badge>}
-              {form.season !== undefined && <Badge color="warning">Сезон {form.season}</Badge>}
+              {formRegion && <Badge color="warning">{formRegion.name}</Badge>}
               {aniimo.stage && <Badge color="gray">{STAGE_LABELS[aniimo.stage]}</Badge>}
+              {formById.get(form.form)?.is_rare && <Badge color="purple">Редкий</Badge>}
+              {form.is_final && <Badge color="success">Финал</Badge>}
               {rec && rec.recommended_count > 0 && (
                 <Badge color="brand">{rec.recommended_count} копий</Badge>
               )}
             </div>
           </div>
 
-          {/* Путь эволюции */}
           {(path.ancestors.length > 0 || branches.length > 0) && (
             <div className="relative z-10">
               <div className="text-xs uppercase tracking-wide text-tertiary mb-2">Путь эволюции</div>
               <div className="flex flex-wrap items-center gap-1.5 text-sm">
                 {path.ancestors.map((step) => (
-                  <span key={`${step.region}:${step.no}:${step.form}`} className="flex items-center gap-1.5">
+                  <span key={`${step.no}:${step.form}`} className="flex items-center gap-1.5">
                     <Link
-                      to={`/aniimos/${step.region}/${step.no}-${step.form}`}
+                      to={`/aniimos/${step.no}/${step.form}`}
                       className="rounded border border-secondary bg-secondary/30 px-2 py-0.5 hover:bg-secondary/50"
-                      title={`${step.form_name}`}
+                      title={step.form_name}
                     >
                       #{step.no} {step.name}
                     </Link>
@@ -235,15 +206,14 @@ export function AniimoDetailPage() {
                   <>
                     <span className="text-tertiary">→</span>
                     {branches.map((b, i) => {
-                      const targetKey = `${b.to_region ?? region}:${b.to_no}`;
-                      const target = aniimoByRegionNo.get(targetKey);
+                      const target = aniimoByNo.get(b.to_no);
                       const targetFormName = formById.get(b.to_form)?.name ?? b.to_form;
                       const locked = !b.available && !b.unknown;
                       return (
                         <span key={`${b.to_no}:${b.to_form}`} className="flex items-center gap-1.5">
                           {i > 0 && <span className="text-tertiary">/</span>}
                           <Link
-                            to={`/aniimos/${b.to_region ?? region}/${b.to_no}-${b.to_form}`}
+                            to={`/aniimos/${b.to_no}/${b.to_form}`}
                             className={`rounded border px-2 py-0.5 ${
                               locked
                                 ? 'border-secondary bg-secondary/20 text-tertiary'
@@ -346,8 +316,7 @@ export function AniimoDetailPage() {
             ) : (
               <ul className="space-y-2">
                 {branches.map((b) => {
-                  const targetKey = `${b.to_region ?? region}:${b.to_no}`;
-                  const target = aniimoByRegionNo.get(targetKey);
+                  const target = aniimoByNo.get(b.to_no);
                   const targetFormName = formById.get(b.to_form)?.name ?? b.to_form;
                   const locked = !b.available && !b.unknown;
 
@@ -360,7 +329,7 @@ export function AniimoDetailPage() {
                     >
                       <span className="text-tertiary">{locked ? '🔒' : '→'}</span>
                       <Link
-                        to={`/aniimos/${b.to_region ?? region}/${b.to_no}-${b.to_form}`}
+                        to={`/aniimos/${b.to_no}/${b.to_form}`}
                         className="hover:underline"
                       >
                         #{b.to_no} {target?.name ?? b.to_no}
@@ -387,12 +356,12 @@ export function AniimoDetailPage() {
                       <ElementBadge name={ab?.name ?? u.ability_id} color={ab?.color} level={u.current_level} />
                       <span className="text-tertiary">→ лучше:</span>
                       {u.better_forms.slice(0, 3).map((b, i) => {
-                        const target = aniimoByRegionNo.get(`${b.region}:${b.no}`);
+                        const target = aniimoByNo.get(b.no);
                         return (
-                          <span key={`${b.region}:${b.no}:${b.form}`}>
+                          <span key={`${b.no}:${b.form}`}>
                             {i > 0 && ', '}
                             <Link
-                              to={`/aniimos/${b.region}/${b.no}-${b.form}`}
+                              to={`/aniimos/${b.no}/${b.form}`}
                               className="hover:underline text-brand-600"
                             >
                               #{b.no} {target?.name ?? b.no}

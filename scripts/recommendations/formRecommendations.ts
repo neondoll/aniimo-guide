@@ -6,6 +6,7 @@ import type {
 } from '../../src/types/recommendations.ts';
 import type { HomelandAbilityId } from '../../src/enums/homeland-abilities.ts';
 import type { ElementId } from '../../src/enums/elements.ts'
+import { RegionIds } from '../../src/enums/regions.ts';
 
 type Axis = 'EI' | 'SN' | 'TF' | 'JP';
 const AXIS_SIDES: Record<Axis, [string, string]> = { EI: ['E', 'I'], SN: ['S', 'N'], TF: ['T', 'F'], JP: ['J', 'P'] };
@@ -164,9 +165,11 @@ export function computeRecommendations(
 
   for (const a of aniimos) {
     for (const form of a.forms) {
-      const region = form.region ?? a.region;
-      const key = `${region}:${a.no}:${form.form}`;
-      const isRare = rareFormIds.has(form.form) || form.season !== undefined;
+      const region = form.region;              // ← было form.region ?? a.region
+      const key = `${a.no}:${form.form}`;      // ← было `${region}:${a.no}:${form.form}`
+      const isRare = rareFormIds.has(form.form)
+        || form.region === RegionIds.Seasonal1
+        || form.region === RegionIds.Seasonal2;
       const facilityMatches = buildFacilityMatches(form, facilities, a.family_id);
 
       forms[key] = {
@@ -178,7 +181,6 @@ export function computeRecommendations(
         family_id: a.family_id,
         is_final: form.is_final,
         is_rare: isRare,
-        ...(form.season !== undefined ? { season: form.season } : {}),
         ...(a.stage ? { stage: a.stage } : {}),
         ...(form.image ? { image: form.image } : {}),
         ...(form.fixed_personality ? { fixed_personality: form.fixed_personality } : {}),
@@ -195,16 +197,16 @@ export function computeRecommendations(
   for (const a of aniimos) {
     for (const form of a.forms) {
       if (form.is_final) continue;
-      const region = form.region ?? a.region;
-      const key = `${region}:${a.no}:${form.form}`;
-
+      const key = `${a.no}:${form.form}`;                    // ← без региона
       forms[key].evolution_branches = form.evolves_to.map((edge) => {
-        const targetKey = `${a.region}:${edge.to_no}:${edge.to_form}`;
+        const targetKey = `${edge.to_no}:${edge.to_form}`;   // ← без региона
         const target = forms[targetKey];
+        if (!target) {
+          throw new Error(`Recommendations: цель ${targetKey} не найдена (из ${key})`);
+        }
         return {
           to_no: edge.to_no,
           to_form: edge.to_form,
-          ...(edge.to_region ? { to_region: edge.to_region } : {}),
           target_traits: target?.traits ?? {},
           target_side_scores: target?.side_scores ?? {},
           ...(edge.requires_personality ? { requires_personality: edge.requires_personality } : {}),

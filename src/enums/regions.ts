@@ -1,15 +1,9 @@
 export const RegionIds = {
-  WindyPlains: 'windy_plains',
-  WhisperIslands: 'whisper_islands',
-  Seasonal: 'seasonal',
-  Starter: 'starter',
+  /* Ветреные равнины */ WindyPlains: 'windy_plains',
+  /* Острова Шепотков */ WhisperIslands: 'whisper_islands',
+  /* Сувениры 1-го сезона */ Seasonal1: 'seasonal_1',
+  /* Сувениры 2-го сезона */ Seasonal2: 'seasonal_2',
+  /* Стартовые анимо */ Starter: 'starter',
 } as const;
 
 export type RegionId = (typeof RegionIds)[keyof typeof RegionIds];
-
-export const REGION_LABELS: Record<RegionId, string> = {
-  [RegionIds.WindyPlains]: 'Ветреные равнины',
-  [RegionIds.WhisperIslands]: 'Острова Шепотков',
-  [RegionIds.Seasonal]: 'Сувениры 1-го сезона',
-  [RegionIds.Starter]: 'Стартовые анимо',
-};
