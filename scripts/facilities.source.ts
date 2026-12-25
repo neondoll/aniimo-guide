@@ -73,7 +73,7 @@ export const facilities: Facility[] = [
     copies: 2,
     estimated_aniimo_count: 2,
     requires_abilities: [HomelandAbilityIds.Leisure],
-    requires_families: [familyKey(Families.Dewy)],
+    requires_families: [familyKey(Families.Dewy), familyKey(Families.Puffby)],
     preferred_personality: PP.I,
     modes: [{ id: "default", name: "По умолчанию", required_ability_level: 3 }],
   },
